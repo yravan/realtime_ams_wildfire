@@ -1,3 +1,6 @@
+import json
+import warnings
+
 from pyhdf.SD import *
 import scipy.interpolate
 from osgeo.gdalconst import *
@@ -73,28 +76,57 @@ CORRUPTED_AMS_FILES = [file + '.tif' for file in CORRUPTED_AMS_FILES]
 CORRUPTED_AMS_FILES = [file[17:] for file in CORRUPTED_AMS_FILES]
 
 
-def enhance(tif_file):
-    img = cv2.imread(tif_file)
-    R, G, B = cv2.split(img)
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    R = clahe.apply(R)
-    G = clahe.apply(G)
-    B = clahe.apply(B)
 
-    R = clahe.apply(R)
-    G = clahe.apply(G)
-    B = clahe.apply(B)
+radiance_scaling_factors = {
+    "AMSL1B_0700103_01_20061028_0048_0056_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0700202_07_20070602_1850_1854_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0704200_01_20070816_1450_1456_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0704300_01_20070829_0152_0157_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0704400_19_20070908_1452_1458_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0805000_10_20071024_1840_1846_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0805100_13_20071025_1935_1939_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0805200_30_20071026_2228_2235_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0805300_11_20071028_1816_1825_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0805300_18_20071028_1914_1918_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0806600_13_20080708_1757_1807_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0806600_32_20080708_2244_2247_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0806700_07_20080719_1858_1903_V02.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_0807000_01_20080919_1552_1555_V01.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01]),
+    "AMSL1B_1180104_05_20110722_2000_2003_V01.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01]),
+    "AMSL1B_1180107_02_20110726_2234_2244_V01.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01]),
+    "AMSL1B_1280104_02_20111018_1738_1741_V01.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01]),
+    "AMSL1B_1280105_05_20111019_2128_2132_V01.hdf": np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01]),
+    "MASTERL1B_1662900_12_20160617_2204_2219_V01.hdf": np.array([0.150, 0.150, 0.150, 0.150, 0.150, 0.150, 0.150, 0.150, 0.150, 0.150,
+                                                                0.150, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010,
+                                                                0.010, 0.010, 0.010, 0.010, 0.010, 0.100, 0.005, 0.006, 0.006, 0.006,
+                                                                0.006, 0.005, 0.009, 0.009, 0.006, 0.006, 0.005, 0.005, 0.008, 0.006,
+                                                                0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010
+                                                            ]),
+    "MASTERL1B_1981718_09_20190804_0020_0023_V01.hdf": np.array([0.100, 0.100, 0.100, 0.100, 0.100, 0.100, 0.100, 0.100, 0.100, 0.100,
+                                                                0.100, 0.018, 0.015, 0.015, 0.015, 0.010, 0.010, 0.010, 0.010, 0.010,
+                                                                0.010, 0.010, 0.010, 0.010, 0.010, 0.100, 0.010, 0.010, 0.010, 0.010,
+                                                                0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010,
+                                                                0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010
+                                                            ])
+}
 
-    img = cv2.merge((R, G, B))
+band_mappings = {
+    12: np.array(list(range(1,13))),
+    16: np.array(list(range(1, 13))),
+    50: np.array([1, 2, 3, 4, 5, 6, 7, 8, 15, 22, 30, 47]),
 
-    cv2.imwrite(f'{os.path.dirname(tif_file)}/ENHANCED_{os.path.basename(tif_file)}', img)
+}
 
+K_to_C = 273.15
+MIN_TEMP = 250
+MAX_TEMP = 500
 
-def enhance_tif_folder(in_folder, out_folder):
-    tif_files = glob.glob(f"{in_folder}/*.tif")
-    for tif_file in tif_files:
-        enhance(tif_file)
-
+def get_radiance(ams_file, filename):
+    scaled_radiance = np.asarray(ams_file.select('CalibratedData'), dtype=np.float64)
+    scaling_factors = radiance_scaling_factors[filename]
+    radiance = scaled_radiance * scaling_factors[None, :, None]
+    radiance = np.clip(radiance, 0, 10000)
+    return radiance
 
 def get_image_basename(img):
     return '_'.join(os.path.basename(img).split('_')[4:])
@@ -102,15 +134,6 @@ def get_image_basename(img):
 
 def get_image_band(img):
     return int(os.path.basename(img).split('_')[3])
-
-
-def get_slices(data, bands):
-    im_slices = data
-    im_slices = np.rint(dataset_utils.normalize(im_slices) * 255).astype(int)
-    im_slices = im_slices[:, bands, :] # swap this line w one above to get back to band-by-band norm
-    im_slices = np.swapaxes(im_slices, 0, 1)
-    return im_slices
-
 
 def get_geotransform(flat_lat, flat_long, res):
     ymin, ymax = min(flat_lat), max(flat_lat)
@@ -128,20 +151,15 @@ def get_new_grid(flat_lat, flat_long, res):
     return (xi, yi)
 
 
-def interpolate_hdf(data, bands, old_long_lat_grid, new_long_lat_grid):
-    data_slices = []
-    data_slices = get_slices(data, bands)
-
+def interpolate_image(image, old_long_lat_grid, new_long_lat_grid):
     interp_data = []
-    for layer in data_slices:
-        ex_slice = layer.flatten()
-
-        zi = scipy.interpolate.griddata(old_long_lat_grid, ex_slice, new_long_lat_grid, method='nearest', fill_value=-1)
-        shape = zi.shape
+    for channel in image:
+        channel = channel.flatten()
+        zi = scipy.interpolate.griddata(old_long_lat_grid, channel, new_long_lat_grid, method='nearest', fill_value=-1)
         zi = zi[::-1, :]
         interp_data.append(zi)
 
-    return interp_data
+    return np.array(interp_data)
 
 
 def write_data_out(interp_data, out_data):
@@ -189,6 +207,8 @@ def crop_to_hdf(lats, longs, tif_file):
         out_image, out_transform = mask(src, hull_geom, crop=True)
     out_meta = src.meta.copy()
 
+    out_image[out_image == -1] = 0
+
     # save the resulting raster
     out_meta.update({"driver": "GTiff",
                      "height": out_image.shape[1],
@@ -200,15 +220,12 @@ def crop_to_hdf(lats, longs, tif_file):
     with rasterio.open(cleaned_out_file, 'w', **out_meta) as dest:
         dest.write(out_image)
 
+    os.remove(tif_file)
+
     return cleaned_out_file
 
-
-# def resample_tif(tif_file, res):
-#     out_file = f'{RESAMPLED_FOLDER}/{os.path.basename(tif_file)}'
-#     ds = gdal.Translate(out_folders[i]+basename, f, xRes=res, yRes=res, resampleAlg="linear")
-#     ds = None
-
-def process_ams(ams_image, out_path, bands, overwrite=False):
+def process_ams(ams_image, out_path, overwrite=False):
+    np.set_printoptions(precision=2)
     out_file = out_path + "TIF_" + ntpath.basename(ams_image).split(".")[0] + ".tif"
     if os.path.exists(out_file) and not overwrite:
         print('found')
@@ -216,32 +233,98 @@ def process_ams(ams_image, out_path, bands, overwrite=False):
     if os.path.exists(out_file) and overwrite:
         os.remove(out_file)
 
+    normalization_constants = {}
+
     file = SD(ams_image, SDC.READ)
+    radiance = get_radiance(file, os.path.basename(ams_image))
+    radiance = np.where(radiance < 0, 0.001, radiance)
+    # print('radiance range')
+    # print(np.min(radiance, axis = (0,2)), )
+    # print(np.max(radiance, axis = (0,2)), )
 
-    ds = file.datasets()
+    solar_irradiance = np.asarray(file.select('SolarSpectralIrradiance'), dtype=np.float64)
+    solar_zenith = np.radians(np.asarray(file.select('SolarZenithAngle'), dtype=np.float64))
 
-    data = np.asarray(file.select('CalibratedData'), dtype=np.float64)
+    apparent_reflectance = (radiance * np.pi) / (solar_irradiance[None, :, None] * np.cos(solar_zenith[:, None, :]))
+    if np.max(apparent_reflectance) > 1:
+        warnings.warn('Reflectance in ' + ams_image + ' is greater than 1:' )
+        print("min: ", np.min(apparent_reflectance, axis=(0,2)))
+        print("max: ", np.max(apparent_reflectance, axis=(0,2)))
+        print("mean: ", np.mean(apparent_reflectance, axis=(0,2)))
+
+    c = 3e8
+    h = 6.626e-34
+    k = 1.38e-23
+    lam = np.asarray(file.select('EffectiveCentralWavelength_IR_bands'), dtype=np.float64) * 1e-6
+    IR_bands = lam > 0
+    if np.sum(IR_bands) not in [2,4,25]:
+        print('Issue with identifying IR', ams_image)
+    temp_correction_slope = np.asarray(file.select('TemperatureCorrectionSlope'), dtype=np.float64)
+    temp_correction_intercept = np.asarray(file.select('TemperatureCorrectionIntercept'), dtype=np.float64)
+
+    brightness_temp = (h * c / k) / (lam[None, :, None] * np.log(2 * h * c ** 2 / (1e6 * radiance * np.power(lam[None, :, None], 5)) + 1))
+    brightness_temp = (brightness_temp - temp_correction_intercept[None, :, None]) / temp_correction_slope[None, :, None]
+
+
+    normalized_radiance = radiance / solar_irradiance[None, :, None] * 2 # arbitrary scaling factor
+    print('Radiance Clipping Percentage by channel')
+    print(np.sum(normalized_radiance > 1, axis = (0,2)) / np.sum(normalized_radiance > 0, axis = (0,2)) * 100)
+    normalized_radiance = np.clip(normalized_radiance, 0, 1)
+
+    brightness_temp = np.clip(brightness_temp, MIN_TEMP, MAX_TEMP)
+    normalized_brightness_temp = (brightness_temp - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)
+
+    normalized_output_image = np.where(IR_bands[None, :, None], normalized_brightness_temp, normalized_radiance)
+    if np.max(normalized_output_image) > 1:
+        print('Normalization Issue With', ams_image)
+        return
+    else:
+        print('Normalized Image Range')
+        print("min: ", np.min(normalized_output_image, axis=(0,2)))
+        print("max: ", np.max(normalized_output_image, axis=(0,2)))
+        print("mean: ", np.mean(normalized_output_image, axis=(0,2)))
+
+
+    output_image = np.where(IR_bands[None, :, None], brightness_temp, radiance)
+    if np.isnan(output_image).any():
+        print('NaNs in output image', ams_image)
+        return
+
+
+    normalized_output_image = np.swapaxes(normalized_output_image, 0, 1) # move the channel to first dimension
+    output_image = np.swapaxes(output_image, 0, 1) # move the channel to first dimension
+
+    channels = output_image.shape[0]
+
+    import copy
+    bands = copy.deepcopy(band_mappings[channels])
+    bands -= 1
+
+    normalized_output_image = normalized_output_image[bands]
+    output_image = output_image[bands]
+
+    normalization_constants['radiance'] = (solar_irradiance[bands]).tolist()
+    normalization_constants['temperature'] = {'slope': 1/(MAX_TEMP - MIN_TEMP), 'intercept': -MIN_TEMP/(MAX_TEMP - MIN_TEMP)}
+    normalization_constants['IR_bands'] = IR_bands.tolist()
+
     lats = np.asarray(file.select('PixelLatitude'))
     longs = np.asarray(file.select('PixelLongitude'))
     flat_lat = lats.flatten()
     flat_long = longs.flatten()
 
     geotransform = get_geotransform(flat_lat, flat_long, FINAL_RESOLUTION)
-
     new_long_lat_grid = get_new_grid(flat_lat, flat_long, FINAL_RESOLUTION)
 
-    if any([band >= len(data[0]) for band in bands]):
-        return
-
-    interp_data = interpolate_hdf(data, bands, (flat_long, flat_lat), new_long_lat_grid)
+    normalized_output_image = interpolate_image(normalized_output_image, (flat_long, flat_lat), new_long_lat_grid)
+    output_image = interpolate_image(output_image, (flat_long, flat_lat), new_long_lat_grid)
 
     # define output tiff
     template = gdal.Open("./data/ams_data/template.tif")
     driver = template.GetDriver()
 
-    out_data = driver.Create(out_file, interp_data[0].shape[1], interp_data[0].shape[0], len(bands), GDT_Float64)
+    out_data = driver.Create(out_file, normalized_output_image[0].shape[1], normalized_output_image[0].shape[0], len(bands), GDT_Byte)
 
-    write_data_out(interp_data, out_data)
+    write_data_out(normalized_output_image*255, out_data)
 
     out_data.SetGeoTransform(geotransform)
     out_data.SetProjection(template.GetProjection())
@@ -251,18 +334,20 @@ def process_ams(ams_image, out_path, bands, overwrite=False):
 
     cleaned_out_file = crop_to_hdf(lats, longs, out_file)
 
-    enhance(cleaned_out_file)
+    return normalization_constants
 
-
-def extract_all_bands(hdf_files, out_folder):
-    out_paths = [f'{out_folder}/BAND_{i}_' for i in range(1, 17)]
-    band_combinations = [[i] for i in range(16)]
+def extract_all_bands(hdf_files, out_folder, overwrite=False):
+    out_path = f'{out_folder}/'
+    normalization_constants = {}
 
     for i, ams_image in enumerate(hdf_files):
         print("Processing image " + str(i + 1) + "/" + str(len(hdf_files)))
-        for j, out_path in enumerate(out_paths):
-            print("Creating ", out_path)
-            process_ams(ams_image, out_path, band_combinations[j], overwrite=False)
+        print("Creating ", out_path)
+        constants = process_ams(ams_image, out_path, overwrite=overwrite)
+        normalization_constants[ams_image] = constants
+
+    with open(out_path + 'normalization_constants.json', 'w') as f:
+        json.dump(normalization_constants, f)
 
 
 ##################################################################################################################
@@ -278,7 +363,7 @@ def check_corruption(filename):
 
 def extract_patches(filename):
     img = dataset_utils.load_tif_image(filename, [], all_bands=True)
-    patches = sklearn.feature_extraction.image.extract_patches_2d(img, (256, 256), max_patches=100)
+    patches = sklearn.feature_extraction.image.extract_patches_2d(img, (256, 256), max_patches=300)
     return patches
 
 

@@ -7,7 +7,6 @@ import cv2
 import glob
 import tifffile
 import os
-# from AMS_dataset_processing import CORRUPTED_AMS_FILES
 
 DATASET_FOLDER= '../data/tensorflow_datasets'
 MIN_FIRE_PIXELS = 3

@@ -5,7 +5,6 @@ import glob
 import cv2
 import os
 import dataset_utils
-from AMS_dataset_processing import check_corruption
 
 
 def determine_patch_validity(patch):
