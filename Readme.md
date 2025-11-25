@@ -39,17 +39,14 @@ These files contain the network architectures for our model and the last one com
 
 ## Training/Testing
 1. training_utils.py
-2. train_classifier_all_bands.ipynb
-3. train_classifier.ipynb
-4. train_classifier_ir_bands.ipynb
-5. train_classifier_pereira_bands.ipynb
-6. train_segmenter_other_bands.ipynb
-7. optimize_classifier_hyperparameters.ipynb
-8. test_models.ipynb
-9. combine_models.ipynb
-10. simulation.py
+2. train_classifier.ipynb
+3. train_segmenter.ipynb
+4. optimize_classifier_hyperparameters.ipynb
+5. test_models.ipynb
+6. combine_models.ipynb
+7. simulation.py
 
-These files contain code to train, test, and combine our models. 1 contains utilities to visualize training metrics. 2, 3, 4, 5, and 6 were used to train our networks. 7 was used to optimize network hyperparameters. 8 was used for testing. 9 and 10 were used to combine the networks and simulate the entire model. Trained model weights are in the data folder. The simulation can be run with 10 (simulation.py), and the model weights & image can be changed if desired.
+These files contain code to train, test, and combine our models. 1 contains utilities to visualize training metrics. 2 and 3 were used to train our networks. 4 was used to optimize network hyperparameters. 5 was used for testing. 6 and 7 were used to combine the networks and simulate the entire model. Trained model weights are in the data folder. The simulation can be run with 7 (simulation.py), and the model weights & image can be changed if desired.
 
 ## Benchmarking/Results
 1. generate_figures.ipynb
