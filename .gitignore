@@ -22,3 +22,6 @@ venv/
 
 # Large data files
 data/landsat_data/
+
+# Excluded files
+pereira_segmentation_models.py
