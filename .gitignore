@@ -25,3 +25,5 @@ data/landsat_data/
 
 # Excluded files
 pereira_segmentation_models.py
+ams_data_exploration.ipynb
+landsat_data_exploration.ipynb
