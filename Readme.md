@@ -16,7 +16,7 @@ To run the code, first create a Conda environment with the necessary dependencie
 Replace the yaml file with the mac one if you are using a mac (the only difference is the usage of cuda)
 
 ## Dataset
-Our custom dataset can be found at [here]. It includes 4875 patches of size 256 x 256 for training and 489 for testing. *generate_data_for_annotation.ipynb* was used to isolate images that were then manually annotated using Roboflow. It also includes 18 train and 2 test images from the AMS flights (in data/ams_data/processed_images/labelled_images) that were then patched to create the dataset. Note that these are TIFF images with 12-16 channels each, and 3 channel views are also provided in color_infrared, fire_emphasizing, and visual_spectrum. To use this dataset, download it and add it as a folder in this repository. You can patch the dataset on your own, to generate a custom random sample of patches using patch_dataset.ipynb. 
+Our custom dataset can be found at [here]. It includes 4875 patches of size 256 x 256 for training and 489 for testing. *generate_data_for_annotation.ipynb* was used to isolate images that were then manually annotated using Roboflow. It also includes 18 train and 2 test images from the AMS flights (in data/ams_data/processed_images_new/labelled_images) that were then patched to create the dataset. Note that these are TIFF images with 12-16 channels each, and 3 channel views are also provided in color_infrared, fire_emphasizing, and visual_spectrum. To use this dataset, download it and add it as a folder in this repository. You can patch the dataset on your own, to generate a custom random sample of patches using patch_dataset.ipynb. 
 
 The dataset also contains our trained model weights, which you can use in the simulation.
 
